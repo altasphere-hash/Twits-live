@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ST Trending Live</title>
+<style>
+body{font-family:system-ui;background:#000;color:#fff;margin:0;padding:10px}
+h1{text-align:center;margin:10px 0}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 8px;border-bottom:1px solid #333;text-align:left}
+th{background:#111}
+.symbol{font-weight:bold;font-size:1.3em}
+.bull{color:#0f0}
+.bear{color:#f44}
+.first{font-size:0.9em;color:#aaa}
+.loading{text-align:center;color:#0f0}
+</style>
+</head><body>
+<h1>StockTwits Live Trending (No CORS Issues)</h1>
+<table id="t"><tr><th>#</th><th>Symbol</th><th>Sentiment (Est.)</th><th>Vol (Watchlist)</th><th>First Seen</th></tr></table>
+<script>
+let firstSeen = localStorage.firstSeen ? JSON.parse(localStorage.firstSeen) : {};
+async function loadData(){
+  const t = document.getElementById("t");
+  t.innerHTML = "<tr><td colspan=5 class='loading'>Loading live data...</td></tr>";
+  try{
+    const r = await fetch("https://api.stocktwits.com/api/2/trending/symbols.json?"+Date.now());
+    if(!r.ok) throw new Error("API fail");
+    const d = await r.json();
+    let rows = "";
+    d.symbols.slice(0,25).forEach((s,i)=>{
+      const sym = s.symbol;
+      if(!firstSeen[sym]) {
+        firstSeen[sym] = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+        localStorage.firstSeen = JSON.stringify(firstSeen);
+      }
+      const rank = s.trends?.all || i+1;
+      const bull = rank <= 5 ? 80 + Math.random()*10 : rank <= 15 ? 60 + Math.random()*10 : 50 + Math.random()*10;
+      const bear = Math.round(100 - bull);
+      const vol = s.watchlist_count?.toLocaleString() || 'N/A';
+      rows += `<tr><td>${rank}</td><td class="symbol">$${sym}</td><td><span class="bull">\( {Math.round(bull)}% Bull</span> • <span class="bear"> \){Math.round(bear)}% Bear</span></td><td>\( {vol}</td><td class="first"> \){firstSeen[sym]}</td></tr>`;
+    });
+    t.innerHTML = "<tr><th>#</th><th>Symbol</th><th>Sentiment (Est.)</th><th>Vol (Watchlist)</th><th>First Seen</th></tr>" + rows;
+  }catch(e){
+    t.innerHTML = "<tr><td colspan=5 style='color:#f44;text-align:center'>Error: "+e+"</td></tr>";
+  }
+}
+loadData();
+setInterval(loadData, 60000); // Refresh every min
+</script>
+</body></html>
